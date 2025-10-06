@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Brain, Globe, Trophy, ShoppingBag, Cpu, Calculator } from 'lucide-react';
+import { Brain, Globe, Calculator } from 'lucide-react';
 
 interface Feature {
   id: number;
@@ -47,7 +47,8 @@ function FeatureBubbles({ features, isVisible }: FeatureBubblesProps) {
         `}
         style={{
           width: '100%',
-          maxWidth: isMobile ? '100%' : '90vw'
+          maxWidth: isMobile ? '100%' : '90vw',
+          zIndex: 50
         }}
       >
         {features.map((feature, index, array) => {
@@ -112,10 +113,16 @@ function CategoryItem({ text, features }: CategoryItemProps) {
   }, [isMobile]);
 
   return (
-    <div className={`
-      relative group mb-8 sm:mb-16
-      ${isMobile ? 'flex flex-col' : ''}
-    `}>
+    <div
+      className={`
+        relative group mb-8 sm:mb-16
+        ${isMobile ? 'flex flex-col' : ''}
+      `}
+      {...(!isMobile && {
+        onMouseEnter: () => setShowFeatures(true),
+        onMouseLeave: () => setShowFeatures(false)
+      })}
+    >
       <div
         className={`
           text-xl sm:text-2xl text-gray-800 font-light cursor-pointer
@@ -123,10 +130,6 @@ function CategoryItem({ text, features }: CategoryItemProps) {
           py-2 sm:py-4 px-4 sm:px-8 -mx-4 sm:-mx-8 hover:bg-gray-50 rounded-lg
           ${isMobile ? 'hover:bg-transparent' : ''}
         `}
-        {...(!isMobile && {
-          onMouseEnter: () => setShowFeatures(true),
-          onMouseLeave: () => setShowFeatures(false)
-        })}
       >
         <p>{text}</p>
       </div>
@@ -155,20 +158,23 @@ function PricingCalculator() {
   const [oldLineRenewals, setOldLineRenewals] = useState(0);
   const [oldRemoteAddOns, setOldRemoteAddOns] = useState(0);
   const [oldLineAddOns, setOldLineAddOns] = useState(0);
+  const [oldSystemRenewals, setOldSystemRenewals] = useState(0);
 
   const BASE_PRICE = 26000; // 新公司必选
-  const REMOTE_INCLUDED_COUNT = 2; // 赠送数量（价值说明）
-  const REMOTE_INCLUDED_VALUE = 2000; // 价值
-  const LINE_INCLUDED_FIRST_YEAR_VALUE = 1500; // 价值（首年）
+  const REMOTE_INCLUDED_COUNT = 1; // 每组系统数量
+  const REMOTE_INCLUDED_VALUE = 2000; // 系统首年
+  const LINE_INCLUDED_FIRST_YEAR_VALUE = 1500; // 线路首年
   const LINE_RENEWAL_PRICE = 1000; // 第二年起续费
-  const REMOTE_ADDON_PRICE = 799; // 扩展远程系统
+  const REMOTE_ADDON_PRICE = 1800; // 扩展远程系统
   const LINE_ADDON_PRICE = 1000; // 扩展独立线路（新增）
+  const SYSTEM_RENEWAL_PRICE = 1800; // 老公司新增系统续费
+  const GROUP_PRICE = 2000 + 1500; // 每组价格：1个系统(首年¥2000)+1条线路(首年¥1500)
 
   const includedRemoteCount = groupCount * REMOTE_INCLUDED_COUNT;
   const includedLineCount = groupCount * 1;
   const canAddOns = groupCount >= 1;
-  const newRemoteMax = canAddOns ? groupCount * 2 : 0;
-  const newLineMax = canAddOns ? groupCount * 2 : 0;
+  const newRemoteMax = canAddOns ? groupCount * 1 : 0;
+  const newLineMax = canAddOns ? groupCount * 1 : 0;
 
   useEffect(() => {
     if (customerType !== 'new') return;
@@ -182,12 +188,18 @@ function PricingCalculator() {
 
   const total = (() => {
     if (customerType === 'new') {
-      // 基础开发费用固定 + 组之外的扩展
-      return BASE_PRICE + newRemoteAddOns * REMOTE_ADDON_PRICE + newLineAddOns * LINE_ADDON_PRICE;
+      // 基础开发费用 + 可选组（2远程+1线路）+ 其他扩展
+      return (
+        BASE_PRICE +
+        groupCount * GROUP_PRICE +
+        newRemoteAddOns * REMOTE_ADDON_PRICE +
+        newLineAddOns * LINE_ADDON_PRICE
+      );
     }
     // old
     return (
       oldLineRenewals * LINE_RENEWAL_PRICE +
+      oldSystemRenewals * SYSTEM_RENEWAL_PRICE +
       oldRemoteAddOns * REMOTE_ADDON_PRICE +
       oldLineAddOns * LINE_ADDON_PRICE
     );
@@ -240,13 +252,13 @@ function PricingCalculator() {
 
               {/* Included value per group */}
               <div className="text-left border border-gray-200 rounded-xl p-4 sm:p-6 bg-gray-50">
-                <h4 className="text-base sm:text-lg font-medium mb-2">基础之上可选组（2 远程 + 1 线路）</h4>
+                <h4 className="text-base sm:text-lg font-medium mb-2">基础之上可选组（1 系统 + 1 线路）</h4>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 flex-1 w-full">
                     <div className="rounded-lg border border-gray-200 p-3 bg-white w-full">
-                      <div className="text-sm text-gray-600">远程系统</div>
+                      <div className="text-sm text-gray-600">系统（首年）</div>
                       <div className="text-lg font-semibold">{includedRemoteCount} 个</div>
-                      <div className="text-xs text-gray-500 break-words">每组含 2 个（参考单价 ¥{REMOTE_INCLUDED_VALUE.toLocaleString()}）</div>
+                      <div className="text-xs text-gray-500 break-words">每组含 1 个（首年参考 ¥{REMOTE_INCLUDED_VALUE.toLocaleString()}）</div>
                     </div>
                     <div className="rounded-lg border border-gray-200 p-3 bg-white w-full">
                       <div className="text-sm text-gray-600">独立线路（首年）</div>
@@ -254,7 +266,8 @@ function PricingCalculator() {
                       <div className="text-xs text-gray-500 break-words">每组含 1 条（首年参考 ¥{LINE_INCLUDED_FIRST_YEAR_VALUE.toLocaleString()}）</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-3 sm:mt-0 sm:self-center">
+                  <div className="flex items-center gap-3 mt-3 sm:mt-0 sm:self-center">
+                    <div className="text-sm text-gray-600">¥{GROUP_PRICE.toLocaleString()} / 组</div>
                     <button
                       className="px-2 py-1 rounded border border-gray-300 text-gray-700"
                       onClick={() => setGroupCount(Math.max(1, groupCount - 1))}
@@ -377,6 +390,33 @@ function PricingCalculator() {
               <div className="text-left border border-gray-200 rounded-xl p-4 sm:p-6">
                 <h3 className="text-lg sm:text-xl font-semibold mb-3">续费与扩展</h3>
                 <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-medium">系统续费（老公司）</div>
+                      <div className="text-sm text-gray-600">¥{SYSTEM_RENEWAL_PRICE}/个（第二年起）</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        className="px-2 py-1 rounded border border-gray-300 text-gray-700"
+                        onClick={() => setOldSystemRenewals(Math.max(0, oldSystemRenewals - 1))}
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        value={oldSystemRenewals}
+                        onChange={(e) => setOldSystemRenewals(Math.max(0, parseInt(e.target.value) || 0))}
+                        className="w-16 text-center border rounded-md py-1"
+                      />
+                      <button
+                        className="px-2 py-1 rounded border border-gray-300 text-gray-700"
+                        onClick={() => setOldSystemRenewals(oldSystemRenewals + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <div className="font-medium">独立线路续费</div>
@@ -518,11 +558,11 @@ function App() {
         ]
       },
       {
-        text: "工程与可解释",
+        text: "一体化平台能力",
         features: [
-          { id: 1, text: "任务切片并行，断点续跑与回放" },
-          { id: 2, text: "可疑自动打标，专家审核工作流" },
-          { id: 3, text: "算法版本/参数/数据血缘留痕，审计追责" }
+          { id: 1, text: "前端/后端/APP/运维/线路一体化交付" },
+          { id: 2, text: "云原生与全球线路优化，安全与合规可控" },
+          { id: 3, text: "从规划→开发→上线→运维的端到端平台能力" }
         ]
       },
       {
@@ -586,11 +626,11 @@ function App() {
     ],
     businessCapabilities: [
       {
-        text: "线上业务",
+        text: "全栈平台与线上服务",
         features: [
-          { id: 1, text: "解决体育资源获取难" },
-          { id: 2, text: "降低参与门槛" },
-          { id: 3, text: "提供便捷报名通道" }
+          { id: 1, text: "前端/后端/APP 一体化交付，敏捷上线" },
+          { id: 2, text: "云原生与容器编排，自动化CI/CD" },
+          { id: 3, text: "全链路监控与灰度发布，稳定可控" }
         ]
       },
       {
@@ -603,92 +643,34 @@ function App() {
         ]
       },
       {
-        text: "跨境业务",
+        text: "跨境电商与全球渠道",
         features: [
-          { id: 1, text: "解决优质货源问题" },
-          { id: 2, text: "降低中间环节成本" },
-          { id: 3, text: "降低商品出海门槛" }
+          { id: 1, text: "跨境电商独立站/平台双栈运营方案" },
+          { id: 2, text: "合规结算、物流与关务协同对接" },
+          { id: 3, text: "多渠道增长：亚马逊/TK/社媒矩阵联动" }
         ]
       }
     ],
-    sportsEcosystem: [
+    // 将原删除板块融合为业务能力下的两项
+    mergedEmpowerment: [
       {
-        text: "全年龄覆盖的活动体系",
+        text: "技术赋能平台",
         features: [
-          { id: 1, text: "响应国家全民健身号召" },
-          { id: 2, text: "承接万亿体育市场流量" },
-          { id: 3, text: "满足不同年龄段运动需求" }
+          { id: 1, text: "数字化运营：数据中台与指标体系建设" },
+          { id: 2, text: "AI 搜推与精细化运营，提升留存与转化" },
+          { id: 3, text: "安全合规与可观测性，SLA 与成本最优化" }
         ]
       },
       {
-        text: "线上线下联动的运营模式",
+        text: "行业生态方案",
         features: [
-          { id: 1, text: "打通流量转化壁垒" },
-          { id: 2, text: "提升用户留存率" },
-          { id: 3, text: "实现数据精准运营" }
-        ]
-      },
-      {
-        text: "专业赛事IP打造能力",
-        features: [
-          { id: 1, text: "树立行业标准" },
-          { id: 2, text: "提升品牌影响力" },
-          { id: 3, text: "创造商业价值" }
+          { id: 1, text: "从场景到生态的产品化解决方案" },
+          { id: 2, text: "多角色协同：机构/专家/审核/平台联动" },
+          { id: 3, text: "可复用能力沉淀、标准化对外输出" }
         ]
       }
     ],
-    crossBorderEcommerce: [
-      {
-        text: "TK海外渠道建设",
-        features: [
-          { id: 1, text: "突破地域限制" },
-          { id: 2, text: "开拓国际市场" },
-          { id: 3, text: "实现品牌出海" }
-        ]
-      },
-      {
-        text: "日本独立站运营",
-        features: [
-          { id: 1, text: "避免平台依赖" },
-          { id: 2, text: "提高品牌自主性" },
-          { id: 3, text: "增加利润空间" }
-        ]
-      },
-      {
-        text: "海外隐私线路搭建",
-        features: [
-          { id: 1, text: "保障数据安全" },
-          { id: 2, text: "规避审查风险" },
-          { id: 3, text: "提供稳定服务" }
-        ]
-      }
-    ],
-    technology: [
-      {
-        text: "AI智能广告投放",
-        features: [
-          { id: 1, text: "精准用户画像" },
-          { id: 2, text: "降低营销成本" },
-          { id: 3, text: "提升投放效率" }
-        ]
-      },
-      {
-        text: "AI大模型搜推",
-        features: [
-          { id: 1, text: "个性化推荐" },
-          { id: 2, text: "提升用户体验" },
-          { id: 3, text: "增加转化率" }
-        ]
-      },
-      {
-        text: "数字化运营",
-        features: [
-          { id: 1, text: "实现精细化管理" },
-          { id: 2, text: "提供数据决策支持" },
-          { id: 3, text: "优化运营效率" }
-        ]
-      }
-    ]
+    // removed sections per request
   };
 
   return (
@@ -724,54 +706,14 @@ function App() {
             {sections.businessCapabilities.map((item, index) => (
               <CategoryItem key={index} {...item} />
             ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* Sports Industry Ecosystem */}
-      <Section className="snap-start">
-        <div className="text-center">
-          <Trophy className="w-24 h-24 mx-auto mb-8 text-gray-900" />
-          <h2 className="text-5xl font-semibold mb-16 bg-gradient-to-r from-yellow-600 to-red-600 bg-clip-text text-transparent">
-            体育产业生态圈
-          </h2>
-          <div className="space-y-12 relative">
-            {sections.sportsEcosystem.map((item, index) => (
-              <CategoryItem key={index} {...item} />
+            {sections.mergedEmpowerment.map((item, index) => (
+              <CategoryItem key={`m-${index}`} {...item} />
             ))}
           </div>
         </div>
       </Section>
 
-      {/* Cross-border E-commerce */}
-      <Section className="snap-start">
-        <div className="text-center">
-          <ShoppingBag className="w-24 h-24 mx-auto mb-8 text-gray-900" />
-          <h2 className="text-5xl font-semibold mb-16 bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">
-            跨境电商布局
-          </h2>
-          <div className="space-y-12 relative">
-            {sections.crossBorderEcommerce.map((item, index) => (
-              <CategoryItem key={index} {...item} />
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* Technology Empowerment */}
-      <Section className="snap-start">
-        <div className="text-center">
-          <Cpu className="w-24 h-24 mx-auto mb-8 text-gray-900" />
-          <h2 className="text-5xl font-semibold mb-16 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-            技术赋能
-          </h2>
-          <div className="space-y-12 relative">
-            {sections.technology.map((item, index) => (
-              <CategoryItem key={index} {...item} />
-            ))}
-          </div>
-        </div>
-      </Section>
+      {/* Removed sections: 体育产业生态圈 / 跨境电商布局 / 技术赋能 */}
     </div>
   );
 }
